@@ -173,6 +173,10 @@ public:
 protected:
 	static LRESULT CALLBACK ChildWindowProc(HWND hWnd, UINT message, WPARAM wParam, LPARAM lParam, UINT_PTR, DWORD_PTR);
 	static BOOL CALLBACK ChildWindowEnumProc(HWND hwndChild, LPARAM lParam);
+	static void CALLBACK ChildWindowCreateEventProc(HWINEVENTHOOK, DWORD event, HWND hWnd, LONG idObject, LONG idChild, DWORD, DWORD);
+
+private:
+	static inline HWINEVENTHOOK childCreateHook = nullptr; // subclasses panels created after startup (layout switches)
 };
 #pragma endregion
 
