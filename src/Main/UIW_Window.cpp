@@ -1301,11 +1301,34 @@ BOOL CALLBACK UIWizardChildWindow::ChildWindowEnumProc(HWND hwndChild, LPARAM) {
 	return TRUE; // Continue enumeration
 }
 
+void CALLBACK UIWizardChildWindow::ChildWindowCreateEventProc(HWINEVENTHOOK, DWORD event, HWND hWnd, LONG idObject, LONG idChild, DWORD, DWORD) {
+	// Columns UI destroys and recreates its panel windows when the layout is switched.
+	// Windows created after startup were never subclassed, so dragging via the caption area
+	// and resizing via the window edges stopped working (UI Wizard issue #5).
+	if (event != EVENT_OBJECT_CREATE || idObject != OBJID_WINDOW || idChild != CHILDID_SELF) return;
+	if (!hWnd || !IsWindow(hWnd)) return;
+	HWND mainHwnd = UIWizard::MainWindow();
+	if (!mainHwnd || hWnd == mainHwnd || !UIWizard::Window()) return;
+	if (GetWindowThreadProcessId(hWnd, nullptr) != GetCurrentThreadId()) return;
+	if (!IsChild(mainHwnd, hWnd)) return;
+	SetWindowSubclass(hWnd, ChildWindowProc, 1, 0);
+}
+
 void UIWizardChildWindow::ChildWindowSubclass(HWND hwndParent) const {
 	EnumChildWindows(hwndParent, ChildWindowEnumProc, 0);
+
+	if (!childCreateHook) {
+		childCreateHook = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_CREATE, nullptr, ChildWindowCreateEventProc,
+			GetCurrentProcessId(), GetCurrentThreadId(), WINEVENT_OUTOFCONTEXT);
+	}
 }
 
 void UIWizardChildWindow::ChildWindowUnsubclass(HWND hwndParent) const {
+	if (childCreateHook) {
+		UnhookWinEvent(childCreateHook);
+		childCreateHook = nullptr;
+	}
+
 	EnumChildWindows(hwndParent, [](HWND hwndChild, LPARAM) {
 		RemoveWindowSubclass(hwndChild, ChildWindowProc, 1);
 		return TRUE; // Continue enumeration
